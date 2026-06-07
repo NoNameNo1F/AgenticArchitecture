@@ -1,0 +1,100 @@
+services:
+
+  # ── PostgreSQL ─────────────────────────────────────────────────────────────
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-agentdb}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ── Keycloak (Identity Provider — OAuth 2.1 + PKCE) ───────────────────────
+  # Realm "agent" is bootstrapped automatically from keycloak/realm-export.json.
+  # Admin UI: http://localhost:8180
+  # OIDC discovery: http://localhost:8180/realms/agent/.well-known/openid-configuration
+  keycloak:
+    image: quay.io/keycloak/keycloak:25.0
+    restart: unless-stopped
+    command: start-dev --import-realm
+    environment:
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_HTTP_PORT: 8080
+      KC_HOSTNAME_STRICT: "false"
+      KC_HOSTNAME_STRICT_HTTPS: "false"
+    ports:
+      - "8180:8080"
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import
+      - kcdata:/opt/keycloak/data
+    healthcheck:
+      test: ["CMD-SHELL", "(echo > /dev/tcp/localhost/8080) 2>/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+
+  # ── Main REST API ──────────────────────────────────────────────────────────
+  api:
+    build:
+      context: .
+      dockerfile: src/AgentIntelligent/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Default: "Host=db;Port=5432;Database=${POSTGRES_DB:-agentdb};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-postgres}"
+      Agent__ApiKeys: "${AGENT_API_KEY:-dev-key-local}"
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+    ports:
+      - "8080:8080"
+
+  # ── MCP Server (Streamable HTTP + Keycloak JWT) ────────────────────────────
+  mcp:
+    build:
+      context: .
+      dockerfile: src/AgentIntelligent.McpServer/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Default: "Host=db;Port=5432;Database=${POSTGRES_DB:-agentdb};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-postgres}"
+      Keycloak__Authority: "http://keycloak:8080/realms/agent"
+      Keycloak__Audience: "mcp-server"
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+    ports:
+      - "8081:8080"
+
+  # ── Next.js Demo Webapp (SSE streaming visualizer) ────────────────────────
+  webapp:
+    build:
+      context: webapp
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      BACKEND_URL: "http://api:8080"
+      BACKEND_API_KEY: "${AGENT_API_KEY:-dev-key-local}"
+    ports:
+      - "3000:3000"
+
+volumes:
+  pgdata:
+  kcdata:

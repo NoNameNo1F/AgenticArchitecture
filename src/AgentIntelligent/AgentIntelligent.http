@@ -1,0 +1,6 @@
+@AgentIntelligent_HostAddress = http://localhost:5187
+
+GET {{AgentIntelligent_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

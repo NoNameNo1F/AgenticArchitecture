@@ -1,0 +1,32 @@
+```mermaid
+C4Component
+    title Component diagram — chat-session (API container)
+
+    Container_Boundary(api, "API Container") {
+        Component(endpoints, "ChatEndpoints", "ASP.NET Core Minimal API", "HTTP handler group for /api/chat/sessions/*; owns SSE stream")
+        Component(facade, "ChatFacade", "Application Service", "Orchestrates full chat turn: save → classify → run → save → persist events")
+        Component(classifier, "PatternClassifier", "Application Service", "Calls LLM to select reasoning pattern; 5s timeout → ReAct fallback")
+        Component(validator, "FileValidator", "Static Utility", "MIME allow-list + size + count + magic-byte sniffing")
+        Component(storage, "IFileStorage / FileStorage", "Application Port / Infrastructure", "Session-scoped file persistence; abstracts System.IO from Application layer")
+        Component(bus, "IActivityEventBus / ActivityEventBus", "Application Port / Infrastructure", "In-process Channel pub/sub for SSE activity events")
+        Component(auth, "ApiKeyAuthenticationHandler", "ASP.NET Core Auth Scheme", "Validates X-Api-Key header or ?token= query param; sets sub claim")
+        Component(secHeaders, "SecurityHeadersMiddleware", "ASP.NET Core Middleware", "HSTS, X-Content-Type-Options, X-Frame-Options, Referrer-Policy")
+    }
+
+    Container_Boundary(infra, "Infrastructure") {
+        Component(repo, "IChatSessionRepository", "Domain Port / EF Core", "Persists sessions, turns, activity event records")
+        Component(orchestrator, "IReasoningOrchestrator", "Application Port / Adapter", "Runs agent reasoning patterns (ChainOfThought, ReAct, PlanAndExecute, Reflection)")
+        Component(providerRepo, "ILlmProviderRepository", "Domain Port", "Provider validation on PATCH /config")
+    }
+
+    Rel(endpoints, facade, "delegates to", "in-process")
+    Rel(endpoints, bus, "subscribes (SSE)", "Channel.Reader")
+    Rel(endpoints, providerRepo, "validates provider", "in-process")
+    Rel(endpoints, validator, "validates files", "in-process")
+    Rel(facade, classifier, "classifyPattern()", "in-process")
+    Rel(facade, orchestrator, "processAsync()", "in-process")
+    Rel(facade, repo, "save/get", "in-process")
+    Rel(facade, bus, "publish / complete / subscribe", "in-process")
+    Rel(facade, storage, "saveFile() / delete()", "in-process")
+    Rel(classifier, orchestrator, "single-shot classification call", "in-process")
+```

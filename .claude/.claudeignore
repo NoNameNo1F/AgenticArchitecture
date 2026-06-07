@@ -1,0 +1,7 @@
+node_modules/
+.next/
+dist/
+*.lock
+*.log
+coverage/
+.env*

@@ -1,0 +1,62 @@
+┌──────────────────────────────────────────────────────────────┐
+│                      USER QUERY                               │
+└──────────────────────┬───────────────────────────────────────┘
+                       │
+          ┌────────────▼────────────┐
+          │   REASONING ORCHESTRATOR │
+          │  (selects pattern)       │
+          └────┬────────┬────────┬──┘
+               │        │        │
+    ┌──────────▼──┐ ┌──▼──────┐ ┌▼──────────────┐
+    │  Chain of    │ │  ReAct  │ │ Plan & Execute │
+    │  Thought     │ │         │ │                │
+    │              │ │ Thought │ │ Plan → Execute │
+    │  Step 1      │ │   ↓     │ │   → Verify     │
+    │  Step 2      │ │ Action  │ │   → Adapt      │
+    │  ...         │ │   ↓     │ │                │
+    │  Step N      │ │ Observe │ │                │
+    │              │ │   ↓     │ │                │
+    └──────┬───────┘ │  ...    │ └──┬────────────┘
+           │         └────┬────┘    │
+           │              │         │
+    ┌──────▼──────────────▼─────────▼──────┐
+    │          CONTEXT MANAGER             │
+    │  ┌─────────────────────────────────┐ │
+    │  │   Context Window (200K tokens)  │ │
+    │  │  ┌───────────┬───────────────┐  │ │
+    │  │  │ System    │ Conversation  │  │ │
+    │  │  │ Prompt    │ History       │  │ │
+    │  │  │ (tools,   │ (recent msgs, │  │ │
+    │  │  │  project, │  summaries)   │  │ │
+    │  │  │  git,     │               │  │ │
+    │  │  │  open     │               │  │ │
+    │  │  │  files)   │               │  │ │
+    │  │  └───────────┴───────────────┘  │ │
+    │  └─────────────────────────────────┘ │
+    └──────────────┬───────────────────────┘
+                   │
+         ┌─────────▼──────────┐
+         │   MCP PROTOCOL     │
+         │  ┌───────────────┐ │
+         │  │  Tool Server  │ │
+         │  │  ┌──────────┐ │ │
+         │  │  │FileSearch│ │ │
+         │  │  │CodeAnal  │ │ │
+         │  │  │DBQuery   │ │ │
+         │  │  └──────────┘ │ │
+         │  └───────────────┘ │
+         │   stdio/SSE transport│
+         └────────────────────┘
+                   │
+         ┌─────────▼──────────┐
+         │   CLAUDE API       │
+         │   (Anthropic)      │
+         └────────────────────┘
+
+    Reflection Pattern (cross-cutting):
+    ┌─────────────────────────────┐
+    │  Generate → Critique →      │
+    │  Reflect → Refine → (loop)  │
+    └─────────────────────────────┘
+    Can wrap ANY reasoning pattern
+    to improve output quality.

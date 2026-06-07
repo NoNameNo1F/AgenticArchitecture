@@ -1,0 +1,44 @@
+# Build outputs
+bin/
+obj/
+publish/
+coverage-report/
+
+# .NET user secrets and local config overrides
+appsettings.Development.json
+appsettings.Local.json
+appsettings.*.local.json
+secrets/
+.env
+*.env.local
+*.env.*.local
+
+# Rider / VS / VS Code
+.idea/
+.vs/
+.vscode/
+*.user
+*.suo
+
+# EF Core local migration scripts
+migrations.sql
+
+# Test output
+TestResults/
+*.coverage
+*.cobertura.xml
+
+# Docker overrides
+docker-compose.override.yml
+
+# Node
+node_modules/
+.next/
+.nuxt/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS
+.DS_Store
+Thumbs.db
